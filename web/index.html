@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SQLPilot · 智能数据库解析与测试 SQL 工作台</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234f46e5'/%3E%3Ctext x='16' y='21' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='bold' font-size='14'%3ESP%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo-box">SP</div>
+      <div>
+        <div class="brand-title">SQLPilot</div>
+        <div class="brand-sub">数据库结构解析 · 常用话术与 SQL 生成 · 安全沙箱 · QA 质量体检</div>
+      </div>
+    </div>
+
+    <div class="topbar-actions">
+      <div class="db-badge" id="active-db-badge">
+        <span class="dot"></span>
+        <span id="active-db-name">未加载数据库</span>
+      </div>
+      <select id="demo-select" class="ctrl-select" aria-label="切换演示数据库">
+        <option value="ecommerce_orders">演示库：电商交易订单库</option>
+        <option value="enterprise_rbac">演示库：企业权限审批库</option>
+      </select>
+      <button class="btn btn-primary" id="btn-open-import">导入数据库</button>
+      <button class="btn btn-ghost" id="btn-reset-sandbox" title="恢复到导入时的初始快照">重置沙箱</button>
+      <button class="btn btn-outline" id="btn-open-ai-cfg">AI 设置</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <span>数据表结构浏览器</span>
+        <span class="pill-count" id="sidebar-stats">0 表</span>
+      </div>
+      <div class="sidebar-search-wrap">
+        <input type="text" id="sidebar-filter" class="input-sm" placeholder="筛选表名或字段名..." />
+      </div>
+      <div id="table-tree" class="table-tree"></div>
+      <div id="session-notes" class="session-notes" hidden></div>
+    </aside>
+
+    <main class="main">
+      <div class="kpi-row" id="kpi-row">
+        <div class="kpi-card">
+          <div class="kpi-label">数据表数量</div>
+          <div class="kpi-val" id="kpi-tables">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">字段总数</div>
+          <div class="kpi-val" id="kpi-cols">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">累计数据行</div>
+          <div class="kpi-val" id="kpi-rows">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">表间关联关系</div>
+          <div class="kpi-val" id="kpi-rels">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">生成 SQL 模板</div>
+          <div class="kpi-val" id="kpi-snips">0</div>
+        </div>
+      </div>
+
+      <nav class="tabs" role="tablist">
+        <button class="tab-btn active" data-tab="snippets">常用话术与 SQL 库</button>
+        <button class="tab-btn" data-tab="executor">SQL 沙箱执行器</button>
+        <button class="tab-btn" data-tab="er">ER 表关系与字段画像</button>
+        <button class="tab-btn" data-tab="audit">全库测试质量体检 (QA)</button>
+        <button class="tab-btn" data-tab="ai">AI 自然语言查库与诊断</button>
+      </nav>
+
+      <!-- TAB 1: SNIPPETS -->
+      <section class="tab-panel active" id="panel-snippets">
+        <div class="toolbar">
+          <div class="filter-chips" id="snippet-cats">
+            <button class="chip active" data-cat="all">全部</button>
+            <button class="chip" data-cat="basic">基础查询</button>
+            <button class="chip" data-cat="join">多表关联</button>
+            <button class="chip" data-cat="analytics">分组统计</button>
+            <button class="chip" data-cat="qa_audit">测试数据核验</button>
+            <button class="chip" data-cat="dml_ddl">增删改与建索引</button>
+          </div>
+          <input type="text" id="snippet-search" class="input-sm search-wide" placeholder="搜索场景、表名、SQL 关键字..." />
+        </div>
+        <div id="snippet-list" class="snippet-grid"></div>
+      </section>
+
+      <!-- TAB 2: SQL EXECUTOR -->
+      <section class="tab-panel" id="panel-executor">
+        <div class="card">
+          <div class="editor-head">
+            <span class="card-title">SQL 沙箱执行器（所有修改仅作用于隔离副本，可一键重置）</span>
+            <label class="checkbox-inline">
+              <input type="checkbox" id="allow-dangerous" />
+              <span>允许高危语句 (DROP / 无 WHERE 批改删)</span>
+            </label>
+          </div>
+          <textarea id="sql-editor" class="sql-editor" spellcheck="false" placeholder="在此输入 SQLite SQL 语句，或从「常用话术与 SQL 库」点击「一键试跑」..."></textarea>
+          <div class="editor-actions">
+            <button class="btn btn-primary" id="btn-run-sql">运行 SQL</button>
+            <button class="btn btn-ghost" id="btn-clear-sql">清空</button>
+            <div class="spacer"></div>
+            <button class="btn btn-outline btn-sm" id="btn-export-csv" disabled>导出 CSV</button>
+            <button class="btn btn-outline btn-sm" id="btn-export-xlsx" disabled>导出 Excel (.xlsx)</button>
+          </div>
+        </div>
+
+        <div id="exec-banner" class="alert-banner" hidden></div>
+
+        <div class="card" id="exec-result-card">
+          <div class="result-head">
+            <span class="card-title">执行结果</span>
+            <span id="exec-meta" class="muted">等待执行</span>
+          </div>
+          <div id="query-plan-box" class="plan-box" hidden></div>
+          <div id="exec-table-wrap" class="table-wrap">
+            <div class="empty-state">输入 SQL 或点击左侧任意数据表即可预览查询结果。</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: ER & PROFILING -->
+      <section class="tab-panel" id="panel-er">
+        <div class="card">
+          <div class="result-head">
+            <span class="card-title">ER 实体关系图（实线：已声明外键 / 虚线：字段名推断关联）</span>
+            <span id="er-meta" class="muted"></span>
+          </div>
+          <div id="er-svg-wrap" class="er-svg-wrap"></div>
+        </div>
+
+        <div class="card">
+          <div class="result-head">
+            <span class="card-title">全库字段质量画像</span>
+            <select id="profile-table-select" class="ctrl-select">
+              <option value="__all__">全部数据表</option>
+            </select>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table" id="profile-table">
+              <thead>
+                <tr>
+                  <th>表名</th>
+                  <th>字段名</th>
+                  <th>类型</th>
+                  <th>语义标签</th>
+                  <th>空值数 / 空值率</th>
+                  <th>去重基数</th>
+                  <th>最小 / 最大值</th>
+                  <th>样本值</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: QA AUDIT -->
+      <section class="tab-panel" id="panel-audit">
+        <div class="card audit-hero">
+          <div>
+            <div class="card-title">测试工程师自动化数据质量体检（离线规则引擎）</div>
+            <div class="muted">自动执行全部孤儿外键、业务唯一键重复、必填/联系字段空值、金额与数量负数越界检测。</div>
+          </div>
+          <button class="btn btn-primary" id="btn-run-audit">一键执行全库体检</button>
+        </div>
+
+        <div class="kpi-row" id="audit-kpis" hidden>
+          <div class="kpi-card">
+            <div class="kpi-label">数据健康分</div>
+            <div class="kpi-val" id="audit-score">-</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">检查规则总数</div>
+            <div class="kpi-val" id="audit-total">0</div>
+          </div>
+          <div class="kpi-card ok">
+            <div class="kpi-label">通过 (PASS)</div>
+            <div class="kpi-val" id="audit-pass">0</div>
+          </div>
+          <div class="kpi-card err">
+            <div class="kpi-label">异常 (FAIL)</div>
+            <div class="kpi-val" id="audit-fail">0</div>
+          </div>
+        </div>
+
+        <div id="audit-findings" class="audit-list">
+          <div class="card empty-state">点击右上角「一键执行全库体检」开始检测当前数据库中的脏数据与一致性风险。</div>
+        </div>
+      </section>
+
+      <!-- TAB 5: AI NL2SQL & DIAGNOSIS -->
+      <section class="tab-panel" id="panel-ai">
+        <div class="card">
+          <div class="result-head">
+            <div>
+              <div class="card-title">AI 自然语言查库 (NL2SQL + 沙箱报错自动纠错)</div>
+              <div class="muted">基础解析、SQL 模板、沙箱运行与 QA 体检均无需 API Key。绑定任意 OpenAI 兼容 API Key 后，自动注入真实 Schema 生成 SQL 并在本地沙箱校验自纠（最多 2 轮）。</div>
+            </div>
+            <span id="ai-status-badge" class="status-pill warn">未绑定 API Key</span>
+          </div>
+
+          <div class="ai-input-row">
+            <input type="text" id="ai-question" class="input-lg" placeholder="例如：查询金额超过 500 且状态为已支付的订单及对应用户邮箱" />
+            <button class="btn btn-primary" id="btn-ai-nl2sql">生成并沙箱验证</button>
+            <button class="btn btn-outline" id="btn-ai-diagnose">AI 表结构体检报告</button>
+          </div>
+          <div class="quick-prompts">
+            <button class="chip" data-q="查询每个用户的订单总数和累计消费金额，按消费总额降序取前10">消费 Top 10 用户</button>
+            <button class="chip" data-q="找出所有关联不到主表记录的孤儿订单和异常支付记录">查孤儿脏数据</button>
+            <button class="chip" data-q="按状态统计当前业务单据的数量、总金额和平均金额">状态汇总统计</button>
+          </div>
+        </div>
+
+        <div id="ai-output-card" class="card" hidden>
+          <div class="result-head">
+            <span class="card-title" id="ai-output-title">AI 输出</span>
+            <span id="ai-retry-meta" class="muted"></span>
+          </div>
+          <div id="ai-output-body"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- IMPORT MODAL -->
+  <div class="modal-backdrop" id="import-modal" hidden>
+    <div class="modal">
+      <div class="modal-head">
+        <h3>导入数据库文件（自动创建隔离沙箱副本）</h3>
+        <button class="icon-close" id="btn-close-import">×</button>
+      </div>
+      <div class="dropzone" id="dropzone">
+        <div class="drop-title">拖拽文件至此，或点击选择本地文件</div>
+        <div class="muted">支持格式：<code>.db</code> / <code>.sqlite</code> / <code>.sqlite3</code> / <code>.sql</code> (MySQL·PG·SQLite 方言自动清洗) / <code>.csv</code> / <code>.xlsx</code>（上限 30MB）</div>
+        <input type="file" id="file-input" accept=".db,.sqlite,.sqlite3,.sql,.csv,.xlsx" hidden />
+        <button class="btn btn-primary btn-sm" id="btn-pick-file">选择文件</button>
+      </div>
+      <div id="import-status" class="muted" style="margin-top:10px;"></div>
+    </div>
+  </div>
+
+  <!-- AI CONFIG MODAL -->
+  <div class="modal-backdrop" id="ai-modal" hidden>
+    <div class="modal">
+      <div class="modal-head">
+        <h3>AI 接口配置（选填，仅保存在当前浏览器内存/LocalStorage）</h3>
+        <button class="icon-close" id="btn-close-ai">×</button>
+      </div>
+      <div class="form-grid">
+        <label>
+          <span>Base URL（OpenAI 兼容端点）</span>
+          <input type="text" id="ai-base-url" class="input-sm" value="https://api.deepseek.com/v1" />
+        </label>
+        <label>
+          <span>模型名称</span>
+          <input type="text" id="ai-model" class="input-sm" value="deepseek-chat" />
+        </label>
+        <label>
+          <span>API Key（服务端不落盘、仅当次请求透传）</span>
+          <input type="password" id="ai-api-key" class="input-sm" placeholder="sk-..." />
+        </label>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-ghost" id="btn-clear-ai">清除 Key</button>
+        <button class="btn btn-primary" id="btn-save-ai">保存配置</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="./i18n.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
