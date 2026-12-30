@@ -3,10 +3,8 @@
 [![CI Tests](https://github.com/echo-kevin04/SQLPilot/actions/workflows/ci.yml/badge.svg)](https://github.com/echo-kevin04/SQLPilot/actions/workflows/ci.yml)
 ![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
 ![SQLite Sandbox](https://img.shields.io/badge/Sandbox-SQLite%20Isolated-003B57)
-![Bilingual](https://img.shields.io/badge/UI-English%20%2F%20中文-4F46E5)
+![Bilingual](https://img.shields.io/badge/UI-English%20%2F%20ZH-4F46E5)
 ![License: MIT](https://img.shields.io/badge/License-MIT-059669)
-
-[English](README.md) · [简体中文](README_ZH.md)
 
 ---
 
@@ -16,7 +14,7 @@
 
 - **100% functional without any API key**: Import `.db` / `.sqlite` / `.sql` (MySQL, PostgreSQL, SQLite) / `.csv` / `.xlsx` files to extract schema profiles, draw ER diagrams, generate 5 categories of executable SQL snippets with plain-language descriptions, execute safely inside an isolated sandbox with guardrails and `EXPLAIN QUERY PLAN`, and run automated QA dirty-data audits.
 - **Optional BYO OpenAI-compatible API key**: Unlocks **NL2SQL with sandbox self-correction** (validates generated SQL against the real SQLite sandbox and feeds runtime SQLite errors back to the model up to 2 retries) and **AI schema/index/QA diagnosis**.
-- **English-default bilingual UI**: Defaults to English with a live top-bar `EN / 中文` toggle saved in `localStorage`.
+- **English-default bilingual UI**: Defaults to English with a live top-bar `EN / ZH` toggle saved in `localStorage`.
 
 ## Architecture
 
